@@ -7,7 +7,7 @@ import { LANG_LABEL, QUAL_HINT, REFRESH_URL, STALE_AFTER_HOURS, isAdmin } from '
 import { C, M } from './theme'
 import { Chips, Icon, InfoDot, Status } from './ui'
 
-export type TabId = 'overview' | 'deals' | 'geo' | 'campaigns' | 'placements' | 'creatives'
+export type TabId = 'overview' | 'compare' | 'deals' | 'geo' | 'campaigns' | 'placements' | 'creatives'
 export interface Tab {
   id: TabId
   label: string
@@ -182,7 +182,7 @@ export function TopBand({
           left: compact ? '50%' : `${openLeft}px`,
           transform: compact ? 'translate(-50%, -50%)' : 'translate(0, -50%)',
           maxWidth: compact ? 'calc(100% - 32px)' : `calc(100% - ${openLeft + 16}px)`,
-          gap: compact ? 4 : 8,
+          gap: compact ? 4 : 6,
           padding: compact ? 5 : 0,
           borderRadius: 999,
           background: compact ? 'rgba(38, 38, 36, 0.78)' : 'rgba(38, 38, 36, 0)',
@@ -213,8 +213,8 @@ export function TopBand({
               }`}
               style={{
                 height: compact ? 38 : 48,
-                paddingLeft: compact ? 12 : 14,
-                paddingRight: compact ? 14 : 20,
+                paddingLeft: compact ? 12 : 13,
+                paddingRight: compact ? 14 : 17,
                 fontSize: compact ? 13 : 14,
                 transition: tr,
               }}
@@ -483,11 +483,14 @@ export function FilterRow({
   filters,
   setFilters,
   presets,
+  dates = true,
 }: {
   ds: Dataset
   filters: Filters
   setFilters: (f: Filters) => void
   presets: Preset[]
+  /** off on screens that pick their own periods («Срез»): only the stream filter applies there */
+  dates?: boolean
 }) {
   const activePreset = presets.find((p) => p.from === filters.from && p.to === filters.to)?.key
   const f = freshness(ds)
@@ -495,20 +498,29 @@ export function FilterRow({
   return (
     // phones: one sideways-scrolling strip instead of several wrapped rows
     <div className="no-scrollbar -mx-4 flex items-center gap-2.5 overflow-x-auto px-4 pb-1 pt-5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 xl:pt-6">
-      <Chips
-        label="Период"
-        className="shrink-0 flex-nowrap sm:flex-wrap"
-        onFog
-        value={(activePreset || '') as string}
-        onChange={(k) => {
-          const p = presets.find((x) => x.key === k)
-          if (p) setFilters({ ...filters, from: p.from, to: p.to })
-        }}
-        options={presets.map((p) => ({ value: p.key, label: p.label, title: `${dateFull(p.from)} – ${dateFull(p.to)}` }))}
-      />
+      {dates ? (
+        <>
+          <Chips
+            label="Период"
+            className="shrink-0 flex-nowrap sm:flex-wrap"
+            onFog
+            value={(activePreset || '') as string}
+            onChange={(k) => {
+              const p = presets.find((x) => x.key === k)
+              if (p) setFilters({ ...filters, from: p.from, to: p.to })
+            }}
+            options={presets.map((p) => ({ value: p.key, label: p.label, title: `${dateFull(p.from)} – ${dateFull(p.to)}` }))}
+          />
 
-      {/* always on screen: the dates in force, editable in place */}
-      <DateRange ds={ds} filters={filters} setFilters={setFilters} custom={!activePreset} />
+          {/* always on screen: the dates in force, editable in place */}
+          <DateRange ds={ds} filters={filters} setFilters={setFilters} custom={!activePreset} />
+        </>
+      ) : (
+        <span className="flex h-10 shrink-0 items-center gap-2 rounded-full bg-paper px-4 text-[13px] font-semibold text-stone shadow-[0_4px_12px_-8px_rgba(18,18,17,.35)]">
+          <Icon name="calendar" size={16} />
+          Все данные с {dateFull(ds.date_min)} по {dateFull(ds.date_max)}
+        </span>
+      )}
 
       <div className="ml-auto flex shrink-0 items-center gap-2.5">
         <span className="hidden md:inline-flex">

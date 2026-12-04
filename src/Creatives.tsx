@@ -10,11 +10,12 @@ import type { ScreenProps } from './Shell'
 
 type SortKey = 'qual' | 'cpql' | 'leads' | 'cpl' | 'spend' | 'ctr'
 
-interface Item {
+export interface CreativeItem {
   group: CreativeGroup
   m: Metrics
   stages: StageRow[]
 }
+type Item = CreativeItem
 
 export default function Creatives({ ds, idx, rows, crmRows, filters, basis }: ScreenProps) {
   const hasCrm = !!crmRows
@@ -99,7 +100,7 @@ export default function Creatives({ ds, idx, rows, crmRows, filters, basis }: Sc
         </div>
       )}
 
-      {open && <Modal it={open} idx={idx} onClose={() => setOpen(null)} />}
+      {open && <CreativeModal it={open} idx={idx} onClose={() => setOpen(null)} />}
     </div>
   )
 }
@@ -193,7 +194,22 @@ function Card({ it, rank, top, onClick }: { it: Item; rank: number; top: boolean
   )
 }
 
-function Modal({ it, idx, onClose }: { it: Item; idx: Index; onClose: () => void }) {
+/**
+ * Preview and numbers of one creative. `context` narrows the numbers to one ad
+ * (opened from a campaign row): it replaces the creative-wide counts under the
+ * title and says whose numbers these are.
+ */
+export function CreativeModal({
+  it,
+  idx,
+  onClose,
+  context,
+}: {
+  it: Item
+  idx: Index
+  onClose: () => void
+  context?: string
+}) {
   const { group, m, stages } = it
   const [showPreview, setShowPreview] = useState(true)
 
@@ -252,8 +268,8 @@ function Modal({ it, idx, onClose }: { it: Item; idx: Index; onClose: () => void
                   <h3 className="truncate font-display text-[26px] font-normal text-coal">{group.key}</h3>
                   <LangTag lang={group.lang} />
                 </div>
-                <p className="mt-0.5 text-[12.5px] text-stone">
-                  {group.ad_ids.length} объявл. · {campaigns.length} камп.
+                <p className="mt-0.5 text-[12.5px] font-medium text-stone">
+                  {context || `${group.ad_ids.length} объявл. · ${campaigns.length} камп.`}
                 </p>
               </div>
               <button
@@ -296,7 +312,7 @@ function Modal({ it, idx, onClose }: { it: Item; idx: Index; onClose: () => void
             {stages.length > 0 && (
               <Panel className="mt-5 p-4">
                 <div className="mb-3 flex items-center gap-1.5 text-[13px] font-semibold text-coal">
-                  Воронка этого креатива
+                  {context ? 'Воронка в этой кампании' : 'Воронка этого креатива'}
                   <InfoDot text={STAGE_HINT} />
                 </div>
                 {reached.length === 0 ? (
@@ -328,7 +344,7 @@ function Modal({ it, idx, onClose }: { it: Item; idx: Index; onClose: () => void
               </Panel>
             )}
 
-            {campaigns.length > 0 && (
+            {!context && campaigns.length > 0 && (
               <div className="mt-5">
                 <div className="mb-2 text-[12px] font-medium text-stone">Кампании</div>
                 <div className="flex flex-wrap gap-1.5">

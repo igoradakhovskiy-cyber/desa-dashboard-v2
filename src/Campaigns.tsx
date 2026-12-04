@@ -1,16 +1,26 @@
 import { useState } from 'react'
-import type { CrmStageDef, DailyRow, Metrics } from './types'
+import type { Ad, CreativeGroup, CrmStageDef, DailyRow, Metrics } from './types'
 import {
   aggregate,
   deepStages,
   groupBy,
+  stageRowsFor,
   stagesByCampaign,
   stagesByCampaignAd,
   type CrmBucket,
   type Index,
 } from './lib/data'
 import { int, money, moneySmart, pct } from './lib/format'
-import { assetUrl, BASIS_LABEL, stageShort, WHATSAPP_HINT, WHATSAPP_ID, WHATSAPP_LABEL } from './config'
+import {
+  assetUrl,
+  BASIS_LABEL,
+  stageLabel,
+  stageShort,
+  WHATSAPP_HINT,
+  WHATSAPP_ID,
+  WHATSAPP_LABEL,
+} from './config'
+import { CreativeModal, type CreativeItem } from './Creatives'
 import { C, M, WA_COLOR, inkOn, langColor, stageTone, tint } from './theme'
 import { Empty, Icon, InfoDot, LangTag, Panel, PanelHead } from './ui'
 import type { ScreenProps } from './Shell'
@@ -135,9 +145,50 @@ function Chevron({ open }: { open: boolean }) {
   )
 }
 
+interface OpenAd {
+  it: CreativeItem
+  context: string
+}
+
+/**
+ * One ad's numbers in the creative card's shape. The ad's own media wins over
+ * the creative group's: the group keeps one preview for a concept that may run
+ * as several ads, and the row the user clicked is this one.
+ */
+function adItem(
+  ad: Ad,
+  rows: DailyRow[],
+  crm: CrmBucket | undefined,
+  hasCrm: boolean,
+  stageBucket: Map<string, number> | undefined,
+  idx: Index,
+  defs: CrmStageDef[] | undefined,
+): CreativeItem {
+  const g = idx.creativeByKey.get(ad.name)
+  const c = ad.creative
+  const group: CreativeGroup = {
+    key: ad.name,
+    lang: ad.lang,
+    poster: c.poster ?? g?.poster ?? null,
+    poster_w: c.poster_w ?? g?.poster_w ?? null,
+    poster_h: c.poster_h ?? g?.poster_h ?? null,
+    video_id: c.video_id ?? g?.video_id ?? null,
+    permalink: c.permalink ?? g?.permalink ?? null,
+    preview_url: c.preview_url ?? g?.preview_url ?? null,
+    ad_ids: [ad.id],
+    campaign_ids: [ad.campaign_id],
+  }
+  const crmSlice = hasCrm
+    ? [{ date: '', campaign_id: ad.campaign_id, ad_key: ad.name, leads: crm?.leads || 0, qual: crm?.qual || 0 }]
+    : null
+  const m = aggregate(rows, crmSlice)
+  return { group, m, stages: stageRowsFor(stageBucket, defs, m.spend, stageLabel) }
+}
+
 export default function Campaigns({ ds, idx, rows, crmRows, filters, basis }: ScreenProps) {
   const [openCamp, setOpenCamp] = useState<string | null>(null)
   const [openAdset, setOpenAdset] = useState<string | null>(null)
+  const [openAd, setOpenAd] = useState<OpenAd | null>(null)
 
   const camps = rankGroups(rows, (r) => idx.adById.get(r.ad_id)?.campaign_id)
   const maxSpend = Math.max(1, ...camps.map((c) => c.m.spend))
@@ -231,6 +282,29 @@ export default function Campaigns({ ds, idx, rows, crmRows, filters, basis }: Sc
                       stages={stages}
                       stageByCampAd={stageByCampAd}
                       stageCount={stageCount}
+                      onOpenAd={(ad, adsetName) => {
+                        // The CRM has no adset, so its leads and quals for this creative cover
+                        // every adset of the campaign it runs in. The Meta side is widened to
+                        // the same scope, or CPQL would divide one adset's spend by all quals.
+                        const scope = c.rows.filter((r) => idx.adById.get(r.ad_id)?.name === ad.name)
+                        const adsets = new Set(scope.map((r) => idx.adById.get(r.ad_id)?.adset_id)).size
+                        const name = camp?.name || c.id
+                        setOpenAd({
+                          it: adItem(
+                            ad,
+                            scope,
+                            byCampAd.get(`${ad.campaign_id}|${ad.name}`),
+                            hasCrm,
+                            stageByCampAd.get(`${ad.campaign_id}|${ad.name}`),
+                            idx,
+                            ds.crm?.stage_defs,
+                          ),
+                          context:
+                            adsets > 1
+                              ? `Креатив в кампании ${name}, сумма по ${adsets} адсетам: в CRM нет адсета, поэтому квалы можно посчитать только так`
+                              : `Объявление в кампании ${name}${adsetName ? `, адсет ${adsetName}` : ''}`,
+                        })
+                      }}
                     />
                   </div>
                 )}
@@ -263,9 +337,14 @@ export default function Campaigns({ ds, idx, rows, crmRows, filters, basis }: Sc
           {camps.length === 0 && <Empty>За выбранный период ни одна кампания не открутилась.</Empty>}
         </div>
       </div>
+      {openAd && (
+        <CreativeModal it={openAd.it} idx={idx} context={openAd.context} onClose={() => setOpenAd(null)} />
+      )}
     </Panel>
   )
 }
+
+type OnOpenAd = (ad: Ad, adsetName: string | undefined) => void
 
 function AdsetList({
   idx,
@@ -277,6 +356,7 @@ function AdsetList({
   stages,
   stageByCampAd,
   stageCount,
+  onOpenAd,
 }: {
   idx: Index
   rows: DailyRow[]
@@ -287,6 +367,7 @@ function AdsetList({
   stages: CrmStageDef[]
   stageByCampAd: Map<string, Map<string, number>>
   stageCount: number
+  onOpenAd: OnOpenAd
 }) {
   const adsets = rankGroups(rows, (r) => idx.adById.get(r.ad_id)?.adset_id)
   return (
@@ -318,6 +399,7 @@ function AdsetList({
                 stages={stages}
                 stageByCampAd={stageByCampAd}
                 stageCount={stageCount}
+                onOpen={(ad) => onOpenAd(ad, adset?.name)}
               />
             )}
           </div>
@@ -335,6 +417,7 @@ function AdList({
   stages,
   stageByCampAd,
   stageCount,
+  onOpen,
 }: {
   idx: Index
   rows: DailyRow[]
@@ -343,6 +426,7 @@ function AdList({
   stages: CrmStageDef[]
   stageByCampAd: Map<string, Map<string, number>>
   stageCount: number
+  onOpen: (ad: Ad) => void
 }) {
   const ads = rankGroups(rows, (r) => r.ad_id)
   return (
@@ -351,21 +435,33 @@ function AdList({
         const ad = idx.adById.get(a.id)
         const crm = ad ? byCampAd.get(`${ad.campaign_id}|${ad.name}`) : undefined
         return (
-          <div key={a.id} className="flex items-center gap-3 bg-card pr-3">
-            <div className={`${STICKY} py-1.5 pl-2`}>
+          <button
+            key={a.id}
+            type="button"
+            disabled={!ad}
+            onClick={() => ad && onOpen(ad)}
+            title={ad ? `Открыть креатив ${ad.name}` : undefined}
+            className="group/ad flex w-full items-center gap-3 rounded-xl bg-card pr-3 text-left transition-colors hover:bg-[#f5f4f0]"
+          >
+            <div className={`${STICKY} rounded-l-xl py-1.5 pl-2`}>
               <span className="w-[22px]" />
-              {ad?.creative.poster ? (
-                <img
-                  src={assetUrl(ad.creative.poster)}
-                  alt=""
-                  className="h-9 w-[20px] shrink-0 rounded-md object-cover"
-                  loading="lazy"
-                />
-              ) : (
-                <span className="h-9 w-[20px] shrink-0 rounded-md bg-hair" />
-              )}
-              <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-stone" title={ad?.name}>
+              <span className="relative shrink-0">
+                {ad?.creative.poster ? (
+                  <img
+                    src={assetUrl(ad.creative.poster)}
+                    alt=""
+                    className="h-9 w-[20px] rounded-md object-cover transition-transform duration-200 group-hover/ad:scale-110"
+                    loading="lazy"
+                  />
+                ) : (
+                  <span className="block h-9 w-[20px] rounded-md bg-hair" />
+                )}
+              </span>
+              <span className="min-w-0 truncate text-[13px] font-medium text-stone transition-colors group-hover/ad:text-coal">
                 {ad?.name || a.id}
+              </span>
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-graphite text-white opacity-0 transition-opacity group-hover/ad:opacity-100 group-focus-visible/ad:opacity-100">
+                <Icon name="arrow" size={11} stroke={2.2} />
               </span>
             </div>
             <Cells
@@ -376,7 +472,7 @@ function AdList({
               stageBucket={ad ? stageByCampAd.get(`${ad.campaign_id}|${ad.name}`) || new Map() : undefined}
               stageCount={stageCount}
             />
-          </div>
+          </button>
         )
       })}
     </div>

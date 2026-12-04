@@ -117,6 +117,13 @@ const PATHS: Record<string, ReactNode> = {
       <circle cx="16.5" cy="16.5" r="2.4" />
     </>
   ),
+  compare: (
+    <>
+      <rect x="3.5" y="4" width="7" height="16" rx="2.2" />
+      <rect x="13.5" y="4" width="7" height="16" rx="2.2" />
+      <path d="M6 9.5h2M6 13h2M16 8h2M16 11.5h2M16 15h2" />
+    </>
+  ),
   eye: (
     <>
       <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />

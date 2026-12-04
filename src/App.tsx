@@ -30,6 +30,7 @@ import Geo from './Geo'
 import Campaigns from './Campaigns'
 import Placements from './Placements'
 import Creatives from './Creatives'
+import Compare from './Compare'
 
 const PROJECT = 'Desa Harmonis 2'
 // Same key as the original dashboard: one login opens both pages.
@@ -53,6 +54,7 @@ function write(store: Storage, key: string, v: string | null) {
 
 const ALL_TABS: Tab[] = [
   { id: 'overview', label: 'Обзор', title: 'Обзор', icon: 'overview' },
+  { id: 'compare', label: 'Срез', title: 'Срез', icon: 'compare' },
   { id: 'deals', label: 'Сделки', title: 'Воронка продаж', icon: 'deals' },
   { id: 'geo', label: 'География', title: 'География', icon: 'geo' },
   { id: 'campaigns', label: 'Кампании', title: 'Кампании', icon: 'campaigns' },
@@ -237,14 +239,16 @@ export default function App() {
 
         {/* pb-28 on phones: room under the floating bottom bar */}
         <div className="px-4 pb-28 sm:px-6 md:pb-6 xl:px-8">
-          <FilterRow ds={ds} filters={filters} setFilters={setFilters} presets={presets} />
-          <Vitals ds={ds} metrics={metrics} />
+          <FilterRow ds={ds} filters={filters} setFilters={setFilters} presets={presets} dates={tab !== 'compare'} />
+          {/* the tiles sum up the chosen dates; «Срез» has its own periods and would contradict them */}
+          {tab !== 'compare' && <Vitals ds={ds} metrics={metrics} />}
 
           <div ref={screenTop} />
           <Banners ds={ds} />
 
           <main key={tab} className={`mt-6 ${dir === 'right' ? 'screen-right' : 'screen-left'}`}>
             {tab === 'overview' && <Overview {...shared} goTo={setTab} />}
+            {tab === 'compare' && <Compare {...shared} />}
             {tab === 'deals' && <Deals {...shared} />}
             {tab === 'geo' && <Geo {...shared} />}
             {tab === 'campaigns' && <Campaigns {...shared} />}
