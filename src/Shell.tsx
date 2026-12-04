@@ -77,7 +77,7 @@ export function useCompact() {
   return compact
 }
 
-function Monogram({ size = 40, ring = C.graphite }: { size?: number; ring?: string }) {
+export function Monogram({ size = 40, ring = C.graphite }: { size?: number; ring?: string }) {
   return (
     <span
       className="relative grid shrink-0 place-items-center rounded-full bg-[#4a4a47] font-display font-medium text-white"

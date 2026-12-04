@@ -114,6 +114,16 @@
   * { transition-duration: 0s !important; }
 }
 
+/* Browser autofill paints the password field light blue; keep it the white pill.
+   The ring lives on the wrapper, so the input's own box-shadow is free for this. */
+.gate-input:-webkit-autofill,
+.gate-input:-webkit-autofill:hover,
+.gate-input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 100px #fff inset;
+  -webkit-text-fill-color: var(--color-coal);
+  caret-color: var(--color-coal);
+}
+
 /* horizontal scrollers (tabs on mobile) without a visible bar */
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
